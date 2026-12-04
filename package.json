@@ -10,6 +10,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "next typegen && tsc --noEmit",
+    "chat": "node --env-file-if-exists=.env.local --import tsx cli/chat.ts",
+    "test:live": "node --env-file-if-exists=.env.local node_modules/vitest/vitest.mjs run --config vitest.live.config.mts",
     "test": "vitest run",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
     "mcp:database": "tsx mcp/database.ts",
@@ -17,6 +19,7 @@
     "test:day5": "vitest run src/lib/db.test.ts src/lib/requests/store.test.ts src/mcp src/lib/analytics.test.ts src/proxy.test.ts src/app/api/health/route.test.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.4.0",
     "@base-ui/react": "^1.9.0",
     "@electric-sql/pglite": "^0.5.15",
     "@modelcontextprotocol/sdk": "^1.32.2",
@@ -26,6 +29,7 @@
     "cn": "^0.5.0",
     "lucide-react": "^1.64.0",
     "next": "16.4.3",
+    "openai": "^7.69.0",
     "postgres": "^4.0.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
