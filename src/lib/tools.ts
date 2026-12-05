@@ -8,7 +8,8 @@ export type Tool<Schema extends z.ZodObject = z.ZodObject> = {
   name: string;
   description: string;
   input: Schema;
-  run(input: z.output<Schema>): unknown;
+  needsApproval?: boolean;
+  run(input: z.output<Schema>, options?: { noteId?: string }): unknown;
 };
 
 export function tool<Schema extends z.ZodObject>(
@@ -91,14 +92,15 @@ export function createTools(
     tool({
       name: "save_note",
       description:
-        "Call only when the user explicitly asks to save or remember a note. The terminal asks the user to confirm the note before saving it.",
+        "Call only when the user explicitly asks to save or remember a note. The user must confirm the note before it is saved.",
       input: z.strictObject({ text: z.string().trim().min(1).max(4_000) }),
-      run: async ({ text }) => {
+      needsApproval: true,
+      run: async ({ text }, options) => {
         if (!(await confirmNote(text)))
           throw new Error(
             "The user did not confirm saving this note. Do not retry without a new request.",
           );
-        return saveNote(text);
+        return saveNote(text, options?.noteId);
       },
     }),
   ];
