@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({
 describe("rotas de políticas", () => {
   it("gera parâmetros e links para todo o corpus", async () => {
     const params = await generateStaticParams();
-    expect(params).toHaveLength(8);
+    expect(params).toHaveLength(9);
     const markup = renderToStaticMarkup(await PoliciesPage());
     for (const { slug } of params) {
       expect(markup).toContain(`href="/policies/${slug}"`);

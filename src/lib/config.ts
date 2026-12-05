@@ -12,6 +12,9 @@ export const serverConfig = {
   get anthropicApiKey() {
     return process.env.ANTHROPIC_API_KEY || "";
   },
+  get braveSearchApiKey() {
+    return process.env.BRAVE_SEARCH_API_KEY || "";
+  },
   get databaseUrl() {
     return process.env.DATABASE_URL || "";
   },

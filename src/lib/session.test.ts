@@ -7,13 +7,13 @@ function fakeProvider(name: string, input: number, output: number) {
   const provider: Provider = {
     name,
     models: [{ id: "small", pricePerMillion: { input, output } }],
-    async stream(completion, onText) {
+    async stream(completion, on) {
       calls.push(completion);
-      onText("Partial");
+      on.text("Partial");
       if (completion.messages.at(-1)?.content === "fail") {
         throw new Error("Provider failed");
       }
-      onText(" reply");
+      on.text(" reply");
       return { inputTokens: 100, outputTokens: 50 };
     },
   };

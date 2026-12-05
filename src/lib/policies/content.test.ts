@@ -1,14 +1,13 @@
 import { mkdtemp, cp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   findPolicy,
   policiesDirectory,
   readPolicyCorpus,
 } from "@/lib/policies/content";
 
-vi.mock("server-only", () => ({}));
 const directories: string[] = [];
 afterEach(async () => {
   await Promise.all(
@@ -35,7 +34,7 @@ Conteúdo demonstrativo.
 `;
 
 describe("corpus de políticas", () => {
-  it("valida as oito políticas e seus avisos", async () => {
+  it("valida as nove políticas e seus avisos", async () => {
     const policies = await readPolicyCorpus();
     expect(policies.map(({ slug }) => slug).sort()).toEqual([
       "atendimento",
@@ -43,6 +42,7 @@ describe("corpus de políticas", () => {
       "despesas",
       "equipamentos",
       "ferias",
+      "reembolsos",
       "seguranca-da-informacao",
       "trabalho-remoto",
       "viagens",
@@ -50,11 +50,11 @@ describe("corpus de políticas", () => {
     for (const policy of policies)
       expect(policy.content).toContain("Exemplo fictício");
   });
-  it("descobre uma nona política sem alterar código", async () => {
+  it("descobre uma política adicional sem alterar código", async () => {
     const directory = await fixture();
     await cp(policiesDirectory, directory, { recursive: true });
     await writeFile(path.join(directory, "nona.md"), valid);
-    expect(await readPolicyCorpus(directory)).toHaveLength(9);
+    expect(await readPolicyCorpus(directory)).toHaveLength(10);
     expect(await findPolicy("nona", directory)).toMatchObject({
       title: "Nona política",
     });

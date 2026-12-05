@@ -1,6 +1,9 @@
 import { createInterface } from "node:readline/promises";
-import { parseArgs } from "node:util";
+import { parseArgs, stripVTControlCharacters } from "node:util";
 import { anthropic, openai } from "../src/lib/providers";
+import { closeDatabase } from "../src/lib/db";
+import { research } from "../src/lib/research";
+import { createTools } from "../src/lib/tools";
 import { Session } from "../src/lib/session";
 
 const help = `pnpm chat [--provider openai|anthropic] [--model ID]
@@ -8,6 +11,7 @@ const help = `pnpm chat [--provider openai|anthropic] [--model ID]
 
 /model [provider] [model]  List models or switch within the conversation
 /system [text]             Show or replace the system prompt
+/research <question>       Research company policies and public sources
 /cost                      Show total tokens and estimated cost in USD
 /help                      Show commands
 /exit                      Exit the chat
@@ -70,18 +74,33 @@ async function main() {
 
   let provider = getProvider(values.provider);
   let model = values.model ?? provider.models[0].id;
-  const session = new Session(provider, model, undefined, {
-    effort: values.effort,
-    temperature,
-    maxTokens,
-  });
-
   const interactive = Boolean(process.stdin.isTTY);
   const lines = createInterface({
     input: process.stdin,
     output: process.stdout,
     terminal: interactive,
   });
+  const writeText = (chunk: string) => process.stdout.write(chunk);
+  const notePrompt = (text: string) =>
+    `Save this note? ${JSON.stringify(text)} [y/N] `;
+  let pendingConfirmation = Promise.resolve(false);
+  const session = new Session(provider, model, undefined, {
+    effort: values.effort,
+    temperature,
+    maxTokens,
+    tools: createTools((text) => {
+      if (!interactive) return Promise.resolve(false);
+      pendingConfirmation = pendingConfirmation
+        .then(async () => {
+          const answer = await lines.question(notePrompt(text));
+          return /^(y|yes)$/i.test(answer.trim());
+        })
+        .catch(() => false);
+      return pendingConfirmation;
+    }),
+  });
+  const writeStatus = (text: string) =>
+    process.stderr.write(interactive ? `\x1b[2m${text}\x1b[0m\n` : `${text}\n`);
   const prompt = () => {
     if (interactive) lines.prompt();
   };
@@ -134,6 +153,18 @@ async function main() {
               console.log(session.system);
             }
             break;
+          case "/research":
+            try {
+              await research(argument, provider, {
+                step: writeStatus,
+                text: writeText,
+                spend: (researchModel, usage) =>
+                  session.record(researchModel, usage),
+              });
+            } finally {
+              writeText("\n");
+            }
+            break;
           case "/cost": {
             const { inputTokens, outputTokens, estimatedUsd, unpriced } =
               session.cost();
@@ -148,7 +179,12 @@ async function main() {
             if (line.startsWith("/"))
               throw new Error("Unknown command. See /help.");
             try {
-              await session.send(line, (chunk) => process.stdout.write(chunk));
+              await session.send(line, writeText, ({ name, input, failed }) => {
+                const label = `${name} ${JSON.stringify(input)}${failed ? " (failed)" : ""}`;
+                writeStatus(
+                  stripVTControlCharacters(label).replace(/[\r\n]/g, " "),
+                );
+              });
             } finally {
               process.stdout.write("\n");
             }
@@ -160,6 +196,7 @@ async function main() {
     }
   } finally {
     lines.close();
+    await closeDatabase();
   }
 }
 
