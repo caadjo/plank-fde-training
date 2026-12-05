@@ -1,7 +1,17 @@
-import type { Completion, Message, Model, Provider, Usage } from "./providers";
+import type {
+  Completion,
+  Message,
+  Model,
+  Provider,
+  StreamEvents,
+  Usage,
+} from "./providers";
 import { workBotSystemPrompt } from "./system-prompt";
 
-type Options = Pick<Completion, "temperature" | "effort" | "maxTokens">;
+type Options = Pick<
+  Completion,
+  "temperature" | "effort" | "maxTokens" | "tools"
+>;
 type Turn = { provider: string; model: Model; usage: Usage };
 
 export class Session {
@@ -24,7 +34,11 @@ export class Session {
     this.model = this.findModel(provider, modelId);
   }
 
-  async send(text: string, onText: (text: string) => void): Promise<Usage> {
+  async send(
+    text: string,
+    onText: StreamEvents["text"],
+    onTool?: StreamEvents["tool"],
+  ): Promise<Usage> {
     if (this.sending) throw new Error("A reply is already in progress.");
 
     const provider = this.provider;
@@ -37,9 +51,12 @@ export class Session {
     try {
       const usage = await provider.stream(
         { ...this.options, model: model.id, system: this.system, messages },
-        (chunk) => {
-          reply += chunk;
-          onText(chunk);
+        {
+          text(chunk) {
+            reply += chunk;
+            onText(chunk);
+          },
+          tool: onTool,
         },
       );
 
@@ -52,6 +69,10 @@ export class Session {
     } finally {
       this.sending = false;
     }
+  }
+
+  record(model: Model, usage: Usage): void {
+    this.turns.push({ provider: this.provider.name, model, usage });
   }
 
   cost() {

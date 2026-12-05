@@ -1,9 +1,8 @@
-import "server-only";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { parseDocument } from "yaml";
 import { z } from "zod";
-import { requestTeams } from "@/lib/requests/schema";
+import { requestTeams } from "../requests/schema";
 
 export const policySlugSchema = z
   .string()

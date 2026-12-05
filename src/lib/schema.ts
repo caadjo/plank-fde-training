@@ -12,4 +12,9 @@ export const schema = [
   )`,
   `CREATE INDEX IF NOT EXISTS requests_created_idx ON requests (created_at DESC, sequence DESC)`,
   `CREATE INDEX IF NOT EXISTS requests_filters_idx ON requests (team, status)`,
+  `CREATE TABLE IF NOT EXISTS notes (
+    id uuid PRIMARY KEY,
+    body text NOT NULL CHECK (length(btrim(body)) BETWEEN 1 AND 4000),
+    created_at timestamptz NOT NULL DEFAULT now()
+  )`,
 ] as const;
