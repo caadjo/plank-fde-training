@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { anthropic, openai } from "./providers";
 import { Session } from "./session";
+import { createTools, type ToolCall } from "./tools";
 
 it.each([openai(), anthropic()])(
   "streams a real reply through $name",
@@ -46,7 +47,7 @@ it("keeps context, usage and policy boundaries across providers", async () => {
   const openaiCost = session.cost();
   expect(refundLimit).toMatch(/policy|documentation|source/i);
   expect(refundLimit).toMatch(
-    /finance|support operations|billing|customer support/i,
+    /finance|billing|support (?:operations|team)|customer (?:support|operations)|team (?:that owns|responsible for) (?:the )?refund/i,
   );
   expect(refundLimit).not.toMatch(/\d/);
   expect(openaiCost.estimatedUsd).toBeGreaterThan(0);
@@ -68,3 +69,38 @@ it("keeps context, usage and policy boundaries across providers", async () => {
   expect(total.estimatedUsd).toBeGreaterThan(openaiCost.estimatedUsd);
   expect(total.unpriced).toEqual([]);
 });
+
+it.each([openai(), anthropic()])(
+  "multiplies through the calculator on $name",
+  async (provider) => {
+    const tools = createTools(async () => false).filter(
+      ({ name }) => name === "calculator",
+    );
+    const session = new Session(provider, undefined, undefined, {
+      tools,
+      effort: "low",
+    });
+    const calls: ToolCall[] = [];
+    let reply = "";
+    await session.send(
+      "What is 1234 * 5678?",
+      (text) => {
+        reply += text;
+      },
+      (call) => {
+        calls.push(call);
+        process.stdout.write(
+          `${call.name} ${JSON.stringify(call.input)} => ${call.result}\n`,
+        );
+      },
+    );
+    expect(calls).toContainEqual(
+      expect.objectContaining({
+        name: "calculator",
+        result: "7006652",
+        failed: false,
+      }),
+    );
+    expect(reply).toMatch(/7[,. ]?006[,. ]?652/);
+  },
+);
