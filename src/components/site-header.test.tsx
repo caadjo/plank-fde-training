@@ -20,5 +20,6 @@ describe("SiteHeader", () => {
     expect(navigation).toContain('href="/requests"');
     expect(navigation).toContain('href="/admin"');
     expect(navigation).toContain('href="/policies"');
+    expect(navigation).toContain('href="/chat"');
   });
 });

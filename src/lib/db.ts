@@ -1,4 +1,5 @@
-import { resolve } from "node:path";
+import { mkdir } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
 import { serverConfig } from "./config";
 import { schema } from "./schema";
 
@@ -67,9 +68,9 @@ export async function openDatabase(
       );
     }
     const { PGlite } = await import("@electric-sql/pglite");
-    const pg = await PGlite.create(
-      url === "memory://" ? "memory://" : url || resolve(".data/pg"),
-    );
+    const dataDir = url || resolve(".data/pg");
+    if (!url) await mkdir(dirname(dataDir), { recursive: true });
+    const pg = await PGlite.create(dataDir);
     database = {
       query: async (text, params = []) =>
         (await pg.query<Row>(text, params)).rows,

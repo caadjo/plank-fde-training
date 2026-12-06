@@ -19,12 +19,16 @@
     "test:day5": "vitest run src/lib/db.test.ts src/lib/requests/store.test.ts src/mcp src/lib/analytics.test.ts src/proxy.test.ts src/app/api/health/route.test.ts"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.115",
+    "@ai-sdk/openai": "^4.0.130",
+    "@ai-sdk/react": "^4.0.196",
     "@anthropic-ai/sdk": "^1.4.0",
     "@base-ui/react": "^1.9.0",
     "@electric-sql/pglite": "^0.5.15",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@next/env": "16.5.0",
     "@tailwindcss/typography": "^0.5.20",
+    "ai": "^7.1.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.0",
     "lucide-react": "^1.64.0",
@@ -34,6 +38,7 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-markdown": "^10.1.0",
+    "rehype-highlight": "^7.0.2",
     "server-only": "^0.0.1",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"

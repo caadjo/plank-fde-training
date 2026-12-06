@@ -6,6 +6,12 @@ export const config = {
 
 // Read credentials only on the server; never pass this object to Client Components.
 export const serverConfig = {
+  get chatProvider() {
+    return process.env.CHAT_PROVIDER?.trim() || "anthropic";
+  },
+  get chatModel() {
+    return process.env.CHAT_MODEL?.trim() || "";
+  },
   get openaiApiKey() {
     return process.env.OPENAI_API_KEY || "";
   },

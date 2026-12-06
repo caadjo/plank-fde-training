@@ -129,3 +129,32 @@
     @apply font-sans;
   }
 }
+
+.chat-markdown {
+  color-scheme: light;
+}
+
+.dark .chat-markdown {
+  color-scheme: dark;
+}
+
+.chat-markdown .hljs-keyword,
+.chat-markdown .hljs-selector-tag,
+.chat-markdown .hljs-built_in {
+  color: light-dark(#6b21a8, #d8b4fe);
+}
+
+.chat-markdown .hljs-string,
+.chat-markdown .hljs-attr {
+  color: light-dark(#166534, #86efac);
+}
+
+.chat-markdown .hljs-literal,
+.chat-markdown .hljs-number,
+.chat-markdown .hljs-title {
+  color: light-dark(#1e40af, #93c5fd);
+}
+
+.chat-markdown .hljs-comment {
+  color: var(--muted-foreground);
+}
