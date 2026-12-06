@@ -19,7 +19,13 @@ export default function Home() {
           do aplicativo e sua publicação.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
-          <Link href="/admin/settings" className={buttonVariants()}>
+          <Link href="/chat" className={buttonVariants()}>
+            Conversar com o WorkBot
+          </Link>
+          <Link
+            href="/admin/settings"
+            className={buttonVariants({ variant: "outline" })}
+          >
             Ver configurações
           </Link>
           <Link
