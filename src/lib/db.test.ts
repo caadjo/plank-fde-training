@@ -2,10 +2,28 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { openDatabase } from "./db";
 
 describe("database adapters", () => {
+  it("initializes persistent storage from a fresh project directory", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "workbot-fresh-db-"));
+    const cwd = vi.spyOn(process, "cwd").mockReturnValue(directory);
+    try {
+      const db = await openDatabase();
+      try {
+        await expect(db.query("SELECT 1 AS healthy")).resolves.toEqual([
+          { healthy: 1 },
+        ]);
+      } finally {
+        await db.close();
+      }
+    } finally {
+      cwd.mockRestore();
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
   it("persists rows across connection restarts and safely reapplies the schema", async () => {
     const directory = await mkdtemp(join(tmpdir(), "workbot-persistence-"));
     const url = pathToFileURL(join(directory, "pg")).href;
