@@ -19,17 +19,20 @@ const assistant = z.object({
         type: z
           .string()
           .regex(
-            /^(?:text|reasoning|step-start|dynamic-tool|tool-[a-zA-Z0-9_-]+)$/,
+            /^(?:text|reasoning|step-start|custom|dynamic-tool|tool-[a-zA-Z0-9_-]+)$/,
           ),
       }),
     )
     .min(1)
-    .max(160),
+    .max(160)
+    // Transport metadata can be in SDK history, but is not part of the prompt.
+    .transform((parts) => parts.filter(({ type }) => type !== "custom")),
 });
 export const chatRequestSchema = z.object({
   id,
   messages: z
     .array(z.discriminatedUnion("role", [user, assistant]))
     .min(1)
-    .max(120),
+    .max(120)
+    .transform((messages) => messages.filter(({ parts }) => parts.length > 0)),
 });

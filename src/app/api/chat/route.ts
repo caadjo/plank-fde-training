@@ -62,7 +62,7 @@ export async function POST(request: Request) {
   const { id, messages } = parsed.data;
   const tools = chatTools(id);
   const validated = await safeValidateUIMessages({ messages, tools });
-  if (!validated.success || messages[0].role !== "user") {
+  if (!validated.success || messages[0]?.role !== "user") {
     return Response.json(
       {
         error: "Mensagens inválidas.",

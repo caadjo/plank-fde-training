@@ -173,6 +173,61 @@ it("does not save a note until approval and persists a repeated approval only on
   expect(await query("SELECT body FROM notes")).toEqual([{ body: note.text }]);
 });
 
+it("continues a conversation containing provider stream metadata", async () => {
+  const mock = model(
+    step(
+      "stop",
+      {
+        type: "text-start",
+        id: "continuation-text",
+      },
+      {
+        type: "text-delta",
+        id: "continuation-text",
+        delta: "Ainda estou aqui.",
+      },
+      {
+        type: "text-end",
+        id: "continuation-text",
+      },
+    ),
+  );
+  const response = await POST(
+    request({
+      ...payload,
+      messages: [
+        question,
+        {
+          id: "assistant-1",
+          role: "assistant",
+          parts: [
+            { type: "step-start" },
+            {
+              type: "custom",
+              kind: "anthropic.message_start",
+              providerMetadata: { anthropic: { id: "msg-test" } },
+            },
+            { type: "text", text: "A resposta é 7.006.652." },
+          ],
+        },
+        {
+          ...question,
+          id: "user-2",
+          parts: [{ type: "text", text: "Você ainda está aí?" }],
+        },
+      ],
+    }),
+  );
+  expect(response.status).toBe(200);
+  expect(await readEvents(response)).toContainEqual(
+    expect.objectContaining({ type: "text-delta", delta: "Ainda estou aqui." }),
+  );
+  expect(mock.doStreamCalls[0].prompt).toContainEqual({
+    role: "assistant",
+    content: [{ type: "text", text: "A resposta é 7.006.652." }],
+  });
+});
+
 it.each([
   { messages: [question] },
   { id: "chat-1", messages: [{ role: "user", id: "user-1" }] },
