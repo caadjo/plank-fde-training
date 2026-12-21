@@ -1,14 +1,24 @@
 import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { chatModel } from "@/lib/chat";
 import { closeDatabase, query } from "@/lib/db";
+import { listMemories } from "@/lib/memory";
 import { POST } from "./route";
 
 vi.mock(import("@/lib/chat"), async (original) => ({
   ...(await original()),
   chatModel: vi.fn(),
 }));
+const { cookies, after } = vi.hoisted(() => ({
+  cookies: vi.fn(),
+  after: vi.fn(),
+}));
+vi.mock("next/headers", () => ({ cookies }));
+vi.mock("next/server", () => ({ after }));
+beforeEach(() => {
+  cookies.mockResolvedValue({ get: () => undefined });
+});
 
 const question = {
   id: "user-1",
@@ -277,4 +287,105 @@ it("rejects malformed and oversized JSON before reaching the model", async () =>
   );
   expect(oversized.status).toBe(413);
   expect(chatModel).not.toHaveBeenCalled();
+});
+
+it("remembers the visitor after a reply and retrieves facts in a new conversation", async () => {
+  vi.stubEnv("DATABASE_URL", "memory://");
+  vi.stubEnv("VERCEL", "");
+  const visitor = "c0b91ad0-04c6-4e2a-8a78-fcda241411ac";
+  cookies.mockResolvedValue({ get: () => ({ value: visitor }) });
+  const fact = {
+    kind: "preference",
+    text: "The person prefers short answers.",
+  };
+  const reply = () =>
+    step(
+      "stop",
+      { type: "text-start", id: "text" },
+      { type: "text-delta", id: "text", delta: "Understood." },
+      { type: "text-end", id: "text" },
+    );
+  const main = new MockLanguageModelV4({
+    doStream: [reply(), reply(), reply()],
+  });
+  const small = new MockLanguageModelV4({
+    doGenerate: {
+      content: [{ type: "text", text: JSON.stringify({ memories: [fact] }) }],
+      finishReason: { unified: "stop", raw: undefined },
+      usage,
+      warnings: [],
+    },
+  });
+  vi.mocked(chatModel).mockImplementation((size) =>
+    size === "small" ? small : main,
+  );
+  await readEvents(
+    await POST(
+      request({
+        id: "first",
+        messages: [
+          {
+            ...question,
+            parts: [{ type: "text", text: "I prefer short answers." }],
+          },
+        ],
+      }),
+    ),
+  );
+  expect(await listMemories(visitor)).toEqual([]);
+  expect(after).toHaveBeenCalledTimes(1);
+  await after.mock.calls[0][0]();
+  expect(await listMemories(visitor)).toEqual([fact]);
+  await readEvents(await POST(request({ id: "new", messages: [question] })));
+  expect(JSON.stringify(main.doStreamCalls[1].prompt)).toContain(fact.text);
+  cookies.mockResolvedValue({
+    get: () => ({ value: "eae42771-9d2b-4a90-b9fc-08532bcdb8bd" }),
+  });
+  await readEvents(await POST(request({ id: "other", messages: [question] })));
+  expect(JSON.stringify(main.doStreamCalls[2].prompt)).not.toContain(fact.text);
+});
+
+it("compacts long histories before streaming while keeping the first and newest turns", async () => {
+  const main = model(
+    step(
+      "stop",
+      { type: "text-start", id: "text" },
+      { type: "text-delta", id: "text", delta: "OK" },
+      { type: "text-end", id: "text" },
+    ),
+  );
+  const small = new MockLanguageModelV4({
+    doGenerate: {
+      content: [{ type: "text", text: "Remember the earlier decision." }],
+      finishReason: { unified: "stop", raw: undefined },
+      usage,
+      warnings: [],
+    },
+  });
+  vi.mocked(chatModel).mockImplementation((size) =>
+    size === "small" ? small : main,
+  );
+  const old = "older message " + "x".repeat(97_000);
+  const response = await POST(
+    request({
+      id: "long",
+      messages: [
+        question,
+        { id: "old", role: "assistant", parts: [{ type: "text", text: old }] },
+        {
+          ...question,
+          id: "latest",
+          parts: [{ type: "text", text: "What did we decide?" }],
+        },
+      ],
+    }),
+  );
+  expect(response.status).toBe(200);
+  await readEvents(response);
+  const prompt = JSON.stringify(main.doStreamCalls[0].prompt);
+  expect(prompt).toContain("Earlier in this conversation");
+  expect(prompt).toContain("Remember the earlier decision.");
+  expect(prompt).toContain("Quanto é 1234 * 5678?");
+  expect(prompt).toContain("What did we decide?");
+  expect(prompt).not.toContain("older message");
 });

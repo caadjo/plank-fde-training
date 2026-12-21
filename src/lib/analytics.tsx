@@ -1,10 +1,10 @@
 import { after } from "next/server";
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import { io } from "next/cache";
 import { z } from "zod";
 import { serverConfig } from "./config";
 import { requestTeams, requestStatuses } from "./request-model";
-import { isVisitorId, visitorCookie } from "./visitor";
+import { visitorId } from "./visitor";
 
 const recordProperties = z.strictObject({
   requestId: z.uuid(),
@@ -35,8 +35,8 @@ export async function track<E extends FunnelEvent>(
       requestHeaders.get("sec-purpose")?.includes("prefetch")
     )
       return;
-    const visitor = (await cookies()).get(visitorCookie)?.value;
-    if (!isVisitorId(visitor)) return;
+    const visitor = await visitorId();
+    if (!visitor) return;
     const key = serverConfig.posthogKey;
     const host = serverConfig.posthogHost;
     const timestamp = new Date().toISOString();

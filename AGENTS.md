@@ -57,6 +57,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Leituras dinâmicas aguardam `io()` e aparecem sob `Suspense`. A Server Action invalida `/requests` e `/admin` antes de redirecionar.
 - Preserve valores devolvidos após validação, inclusive os selects nativos. Confira também no navegador; o teste da action não demonstra o estado final do DOM.
 - Schemas de resposta da API ficam em `src/app/api/requests/types.ts`; valide respostas nos testes e não converta falhas internas em 400.
-- Configurações ficam em `/admin/settings`; `/settings` mantém compatibilidade por redirecionamento. O admin ainda não tem autenticação nesta etapa do curso.
+- Configurações da publicação ficam em `/admin/settings`; `/settings` gerencia a memória do visitante. O admin ainda não tem autenticação nesta etapa do curso.
 - Backlog e integrações: `docs/backlog.md` e `docs/day3-integrations.md`. Ordem de publicação: `docs/day3-publicacao.md`.
 - Dia 5: `docs/day5.md`; banco MCP usa `DATABASE_READONLY_URL` com papel SELECT-only e transações READ ONLY. Eventos nunca incluem título, detalhes ou dados pessoais.
