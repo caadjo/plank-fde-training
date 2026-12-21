@@ -4,10 +4,25 @@ import {
   simulateReadableStream,
   type UIMessage,
 } from "ai";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { closeDatabase } from "@/lib/db";
+import { listMemories } from "@/lib/memory";
 import { POST } from "./route";
 
-afterEach(() => vi.unstubAllEnvs());
+const { cookies, after } = vi.hoisted(() => ({
+  cookies: vi.fn(),
+  after: vi.fn(),
+}));
+vi.mock("next/headers", () => ({ cookies }));
+vi.mock("next/server", () => ({ after }));
+beforeEach(() => {
+  cookies.mockResolvedValue({ get: () => undefined });
+  after.mockClear();
+});
+afterEach(async () => {
+  await closeDatabase();
+  vi.unstubAllEnvs();
+});
 
 function question(id: string, text: string): UIMessage {
   return { id, role: "user", parts: [{ type: "text", text }] };
@@ -69,3 +84,19 @@ it.each(["anthropic", "openai"])(
     );
   },
 );
+
+it("stores a real reply's memory for the visitor", async () => {
+  const visitor = "c0b91ad0-04c6-4e2a-8a78-fcda241411ac";
+  cookies.mockResolvedValue({ get: () => ({ value: visitor }) });
+  vi.stubEnv("DATABASE_URL", "memory://");
+  vi.stubEnv("VERCEL", "");
+  await send([
+    question(
+      "memory-question",
+      "I work on the finance team and I prefer short answers. Please remember this.",
+    ),
+  ]);
+  expect(after).toHaveBeenCalledTimes(1);
+  await after.mock.calls[0][0]();
+  expect((await listMemories(visitor)).length).toBeGreaterThan(0);
+});

@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+
 export const visitorCookie = "workbot_visitor";
 export const isVisitorId = (value: string | undefined): value is string =>
   Boolean(
@@ -6,3 +8,8 @@ export const isVisitorId = (value: string | undefined): value is string =>
       value,
     ),
   );
+
+export async function visitorId(): Promise<string | undefined> {
+  const value = (await cookies()).get(visitorCookie)?.value;
+  return isVisitorId(value) ? value : undefined;
+}
