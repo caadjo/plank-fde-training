@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Spec } from "@json-render/core";
 import { requestGroupSchema, groupCategories } from "./request-summary-model";
 import { requestInputSchema } from "./request-model";
 
@@ -371,7 +372,7 @@ export function applyGeneratedPatch(
 }
 
 /** Hide references whose elements have not arrived yet. */
-export function renderableSpec(spec: GeneratedSpec): GeneratedSpec | null {
+export function renderableSpec(spec: GeneratedSpec): Spec | null {
   if (
     !spec.root ||
     !Object.hasOwn(spec.elements, spec.root) ||
@@ -396,5 +397,5 @@ export function renderableSpec(spec: GeneratedSpec): GeneratedSpec | null {
       },
     ]),
   );
-  return { ...spec, elements };
+  return { ...spec, root: spec.root, elements };
 }
