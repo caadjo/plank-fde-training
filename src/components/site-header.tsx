@@ -26,6 +26,12 @@ export function SiteHeader() {
         <Link href="/chat" className={buttonVariants({ variant: "ghost" })}>
           Chat
         </Link>
+        <Link
+          href="/dashboards"
+          className={buttonVariants({ variant: "ghost" })}
+        >
+          Painéis
+        </Link>
         <Link href="/admin" className={buttonVariants({ variant: "ghost" })}>
           Admin
         </Link>
