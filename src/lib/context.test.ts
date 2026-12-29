@@ -1,7 +1,16 @@
 import { MockLanguageModelV4 } from "ai/test";
 import type { UIMessage } from "ai";
 import { expect, it } from "vitest";
-import { compact, ContextBudgetError, fitContext, sizeOf } from "./context";
+import {
+  compact,
+  contextBudget,
+  contextLimits,
+  ContextBudgetError,
+  fitContext,
+  sizeOf,
+} from "./context";
+import { tool as defineTool } from "ai";
+import { z } from "zod";
 
 const message = (
   id: string,
@@ -30,10 +39,66 @@ const tool: UIMessage = {
 };
 const latest = message("last", "user", "What is the next step?");
 
+it("reserves instructions, memory, tool schemas and generation space", async () => {
+  const tools = {
+    read: defineTool({ inputSchema: z.object({ url: z.string() }) }),
+  };
+  const { fixed, budget } = await contextBudget("x".repeat(12_000), tools);
+  expect(fixed).toBeGreaterThan(3_000);
+  expect(
+    budget +
+      fixed +
+      contextLimits.output +
+      contextLimits.summary +
+      contextLimits.safety +
+      contextLimits.toolSteps,
+  ).toBe(contextLimits.window);
+});
+
+it("rejects oversized mandatory messages and drops oversized middle messages", () => {
+  expect(() => fitContext([first], sizeOf(first) - 1)).toThrow(
+    ContextBudgetError,
+  );
+  expect(() => fitContext([first, old, latest], sizeOf(first))).toThrow(
+    ContextBudgetError,
+  );
+  expect(
+    fitContext([first, old, latest], sizeOf(first) + sizeOf(latest)).dropped,
+  ).toEqual([old]);
+});
+
+it("counts JSON data and keeps a tool turn intact on summary failure", async () => {
+  const panel: UIMessage = {
+    id: "panel",
+    role: "assistant",
+    parts: [
+      {
+        type: "data-panel",
+        data: { elements: { page: { props: { label: "x".repeat(4000) } } } },
+      },
+    ],
+  };
+  expect(sizeOf(panel)).toBeGreaterThan(1000);
+  const model = new MockLanguageModelV4({
+    doGenerate: async () => {
+      throw new Error("offline");
+    },
+  });
+  const kept = [first, user, tool, latest];
+  expect(
+    await compact(
+      model,
+      [first, panel, user, tool, latest],
+      kept.reduce((sum, item) => sum + sizeOf(item), 0),
+    ),
+  ).toEqual({ messages: kept, summary: undefined });
+});
+
 it("returns histories within budget unchanged and counts tool inputs and results", () => {
   const messages = [first, old, user, tool, latest];
   expect(fitContext(messages, 1_000)).toEqual({ kept: messages, dropped: [] });
   expect(sizeOf(tool)).toBeGreaterThan(125);
+  expect(sizeOf(tool)).toBeGreaterThan(JSON.stringify(tool).length / 4);
 });
 
 it("keeps the original intent and whole recent turns within the budget", () => {
@@ -72,7 +137,9 @@ it("summarizes exactly the dropped middle and skips the model inside the budget"
       warnings: [],
     },
   });
-  expect((await compact(model, [first, latest], 1_000)).summary).toBe("");
+  expect(
+    (await compact(model, [first, latest], 1_000)).summary,
+  ).toBeUndefined();
   expect(model.doGenerateCalls).toHaveLength(0);
   const result = await compact(
     model,
@@ -80,8 +147,7 @@ it("summarizes exactly the dropped middle and skips the model inside the budget"
     sizeOf(first) + sizeOf(latest),
   );
   expect(result).toEqual({
-    kept: [first, latest],
-    dropped: [old],
+    messages: [first, latest],
     summary: "The person reviewed old notes.",
   });
   const prompt = JSON.stringify(model.doGenerateCalls[0].prompt);

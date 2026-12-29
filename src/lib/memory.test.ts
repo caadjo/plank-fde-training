@@ -59,6 +59,78 @@ it("includes relevant structured facts in the memory note and bounds its size", 
   ).toBeLessThan(8_300);
 });
 
+it.each([
+  { kind: "unknown", text: "The person works in finance." },
+  { kind: "entity", text: "   " },
+])("rejects invalid extracted facts %j", async (fact) => {
+  const model = new MockLanguageModelV4({
+    doGenerate: {
+      content: [{ type: "text", text: JSON.stringify({ memories: [fact] }) }],
+      finishReason: { unified: "stop", raw: undefined },
+      usage: {
+        inputTokens: {
+          total: 10,
+          noCache: 10,
+          cacheRead: undefined,
+          cacheWrite: undefined,
+        },
+        outputTokens: { total: 5, text: 5, reasoning: undefined },
+      },
+      warnings: [],
+    },
+  });
+  await expect(
+    extractMemories(model, { user: "I work in finance.", assistant: "OK" }, []),
+  ).rejects.toThrow();
+});
+
+it.each([
+  [],
+  [short, finance, caseFact],
+  [short, finance, caseFact, { ...short, text: "The person prefers lists." }],
+])("validates a structured extraction of %j", async (...facts: Memory[]) => {
+  const model = new MockLanguageModelV4({
+    doGenerate: {
+      content: [{ type: "text", text: JSON.stringify({ memories: facts }) }],
+      finishReason: { unified: "stop", raw: undefined },
+      usage: {
+        inputTokens: {
+          total: 10,
+          noCache: 10,
+          cacheRead: undefined,
+          cacheWrite: undefined,
+        },
+        outputTokens: { total: 5, text: 5, reasoning: undefined },
+      },
+      warnings: [],
+    },
+  });
+  const pending = extractMemories(
+    model,
+    {
+      user: facts.length
+        ? "I prefer short answers, work in finance, handle request 123 and prefer lists."
+        : "Hi",
+      assistant: "Hello!",
+    },
+    [],
+  );
+  if (facts.length > 3) await expect(pending).rejects.toThrow();
+  else await expect(pending).resolves.toEqual(facts);
+});
+
+it("skips an exchange containing a password before calling the extractor", async () => {
+  const model = new MockLanguageModelV4();
+  expect(
+    await extractMemories(
+      model,
+      { user: "Minha senha é exemplo", assistant: "Certo." },
+      [],
+    ),
+  ).toEqual([]);
+  expect(model.doGenerateCalls).toHaveLength(0);
+});
+
 it("extracts typed new facts with the small model and supplies the known facts", async () => {
   const model = new MockLanguageModelV4({
     doGenerate: {

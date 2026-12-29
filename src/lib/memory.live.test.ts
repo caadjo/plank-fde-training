@@ -50,5 +50,6 @@ it("summarizes three conversation messages with a real small model", async () =>
     },
   ]);
   expect(summary).toBeTruthy();
-  expect(summary.split(/\s+/).length).toBeLessThan(150);
+  expect(summary?.split(/\s+/).length).toBeLessThan(150);
+  expect(summary).toMatch(/finance/i);
 });

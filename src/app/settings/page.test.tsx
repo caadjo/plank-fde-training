@@ -36,6 +36,7 @@ describe("memory settings route", () => {
     expect(listMemories).toHaveBeenCalledWith(visitor);
     for (const text of [
       "Memória do WorkBot",
+      "3 memórias",
       "Preferências",
       "Pessoas e sistemas",
       "Casos",
@@ -46,6 +47,13 @@ describe("memory settings route", () => {
     ])
       expect(html).toContain(text);
     expect(html.match(/aria-label="Esquecer:/g)).toHaveLength(3);
+  });
+
+  it("shows a load error when the memory store is unavailable", async () => {
+    vi.mocked(listMemories).mockRejectedValue(new Error("offline"));
+    expect(await renderSettings()).toContain(
+      "Não foi possível carregar as memórias",
+    );
   });
 
   it("shows an empty state without querying memories for an unidentified visitor", async () => {

@@ -13,6 +13,7 @@ const { cookies, after } = vi.hoisted(() => ({
   cookies: vi.fn(),
   after: vi.fn(),
 }));
+vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({ cookies }));
 vi.mock("next/server", () => ({ after }));
 beforeEach(() => {
@@ -90,13 +91,24 @@ it("stores a real reply's memory for the visitor", async () => {
   cookies.mockResolvedValue({ get: () => ({ value: visitor }) });
   vi.stubEnv("DATABASE_URL", "memory://");
   vi.stubEnv("VERCEL", "");
-  await send([
+  const reply = await send([
     question(
       "memory-question",
-      "I work on the finance team and I prefer short answers. Please remember this.",
+      "My name is Caio. I work in the finance department and I prefer short and direct answers.",
     ),
   ]);
-  expect(after).toHaveBeenCalledTimes(1);
+  expect(
+    after,
+    `Reply parts: ${reply.parts.map(({ type }) => type).join(", ")}`,
+  ).toHaveBeenCalledTimes(1);
   await after.mock.calls[0][0]();
-  expect((await listMemories(visitor)).length).toBeGreaterThan(0);
+  const facts = await listMemories(visitor);
+  expect(facts.length).toBeGreaterThan(0);
+  expect(facts.some(({ text }) => /finance/i.test(text))).toBe(true);
+  const next = await send([question("next", "Which department do I work in?")]);
+  expect(
+    next.parts.some(
+      (part) => part.type === "text" && /finance/i.test(part.text),
+    ),
+  ).toBe(true);
 });

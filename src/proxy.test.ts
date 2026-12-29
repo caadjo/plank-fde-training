@@ -1,8 +1,10 @@
 import { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { config, proxy } from "./proxy";
 import { visitorCookie } from "./lib/visitor";
+
+vi.mock("server-only", () => ({}));
 
 describe("anonymous visitor proxy", () => {
   it("sets a secure HTTP-only UUID cookie and forwards it on the first request", () => {

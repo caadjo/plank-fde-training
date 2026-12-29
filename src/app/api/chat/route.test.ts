@@ -14,6 +14,7 @@ const { cookies, after } = vi.hoisted(() => ({
   cookies: vi.fn(),
   after: vi.fn(),
 }));
+vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({ cookies }));
 vi.mock("next/server", () => ({ after }));
 beforeEach(() => {
@@ -125,6 +126,7 @@ it("streams the tool lifecycle and the final response from the SDK", async () =>
   });
   expect(events[answer]).toMatchObject({ delta: "**7.006.652**" });
   expect(mock.doStreamCalls).toHaveLength(2);
+  expect(after).not.toHaveBeenCalled();
 });
 
 it("does not save a note until approval and persists a repeated approval only once", async () => {
@@ -306,7 +308,7 @@ it("remembers the visitor after a reply and retrieves facts in a new conversatio
       { type: "text-end", id: "text" },
     );
   const main = new MockLanguageModelV4({
-    doStream: [reply(), reply(), reply()],
+    doStream: [reply(), reply(), reply(), reply()],
   });
   const small = new MockLanguageModelV4({
     doGenerate: {
@@ -343,6 +345,63 @@ it("remembers the visitor after a reply and retrieves facts in a new conversatio
   });
   await readEvents(await POST(request({ id: "other", messages: [question] })));
   expect(JSON.stringify(main.doStreamCalls[2].prompt)).not.toContain(fact.text);
+  cookies.mockResolvedValue({ get: () => undefined });
+  after.mockClear();
+  await readEvents(
+    await POST(request({ id: "anonymous", messages: [question] })),
+  );
+  expect(JSON.stringify(main.doStreamCalls[3].prompt)).not.toContain(fact.text);
+  expect(after).not.toHaveBeenCalled();
+  expect(await listMemories(visitor)).toEqual([fact]);
+});
+
+it("delivers the complete stream when extraction fails and only processes the last exchange", async () => {
+  vi.stubEnv("DATABASE_URL", "memory://");
+  vi.stubEnv("VERCEL", "");
+  const visitor = "c0b91ad0-04c6-4e2a-8a78-fcda241411ac";
+  cookies.mockResolvedValue({ get: () => ({ value: visitor }) });
+  const main = model(
+    step(
+      "stop",
+      { type: "text-start", id: "reply" },
+      { type: "text-delta", id: "reply", delta: "Understood." },
+      { type: "text-end", id: "reply" },
+    ),
+  );
+  const small = new MockLanguageModelV4({
+    doGenerate: async () => {
+      throw new Error("offline");
+    },
+  });
+  vi.mocked(chatModel).mockImplementation((size) =>
+    size === "small" ? small : main,
+  );
+  const events = await readEvents(
+    await POST(
+      request({
+        id: "failure",
+        messages: [
+          question,
+          {
+            ...question,
+            id: "last",
+            parts: [{ type: "text", text: "I work in finance." }],
+          },
+        ],
+      }),
+    ),
+  );
+  expect(events).toContainEqual(
+    expect.objectContaining({ type: "text-delta", delta: "Understood." }),
+  );
+  expect(small.doGenerateCalls).toHaveLength(0);
+  expect(after).toHaveBeenCalledTimes(1);
+  await expect(after.mock.calls[0][0]()).resolves.toBeUndefined();
+  const prompt = JSON.stringify(small.doGenerateCalls[0].prompt);
+  expect(prompt).toContain("I work in finance.");
+  expect(prompt).toContain("Understood.");
+  expect(prompt).not.toContain("1234");
+  expect(await listMemories(visitor)).toEqual([]);
 });
 
 it("compacts long histories before streaming while keeping the first and newest turns", async () => {

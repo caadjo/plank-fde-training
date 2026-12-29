@@ -48,12 +48,18 @@ const suggestions = [
 
 const transport = new DefaultChatTransport({
   api: "/api/chat",
-  // Keep recent turns within the API's message limit; the local transcript is kept in full.
+  // Reserve one slot for the first user goal when the transcript exceeds the transport limit.
   prepareSendMessagesRequest({ id, messages }) {
-    const recent = messages.slice(-100);
-    const firstUser = recent.findIndex(({ role }) => role === "user");
+    if (messages.length <= 100) return { body: { id, messages } };
+    const first = messages.find(({ role }) => role === "user");
+    const recent = messages.slice(-99);
+    const start = recent.findIndex(({ role }) => role === "user");
+    const turns = start < 0 ? recent : recent.slice(start);
     return {
-      body: { id, messages: firstUser < 0 ? recent : recent.slice(firstUser) },
+      body: {
+        id,
+        messages: first && !turns.includes(first) ? [first, ...turns] : turns,
+      },
     };
   },
 });

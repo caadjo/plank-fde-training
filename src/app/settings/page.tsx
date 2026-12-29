@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { listMemories, memoryKinds } from "@/lib/memory";
 import { visitorId } from "@/lib/visitor";
-import { forgetMemory, forgetAllMemories } from "./actions";
+import { MemoryForm } from "@/components/memory-form";
 
 export const metadata: Metadata = { title: "Memória" };
 
@@ -18,22 +18,33 @@ const labels = {
 
 async function Memories() {
   await io();
-  const visitor = await visitorId();
-  const memories = visitor ? await listMemories(visitor) : [];
-  if (!memories.length)
+  let memories;
+  try {
+    const visitor = await visitorId();
+    memories = visitor ? await listMemories(visitor) : [];
+  } catch {
     return (
-      <Card>
-        <CardContent>
-          <p className="text-muted-foreground">
-            Nenhuma memória registrada. Conte ao WorkBot sobre sua equipe,
-            preferências ou casos no chat.
-          </p>
-        </CardContent>
-      </Card>
+      <p role="alert" className="text-destructive">
+        Não foi possível carregar as memórias. Atualize a página para tentar
+        novamente.
+      </p>
     );
-
+  }
   return (
-    <div className="space-y-4">
+    <>
+      <p className="text-sm text-muted-foreground">
+        {`${memories.length} ${memories.length === 1 ? "memória" : "memórias"}`}
+      </p>
+      {!memories.length && (
+        <Card>
+          <CardContent>
+            <p className="text-muted-foreground">
+              Nenhuma memória registrada. Conte ao WorkBot sobre sua equipe,
+              preferências ou casos no chat.
+            </p>
+          </CardContent>
+        </Card>
+      )}
       {memoryKinds.map((kind) => {
         const facts = memories.filter((memory) => memory.kind === kind);
         if (!facts.length) return null;
@@ -50,16 +61,16 @@ async function Memories() {
                     className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                   >
                     <p className="min-w-0 flex-1 break-words text-sm">{text}</p>
-                    <form action={forgetMemory.bind(null, text)}>
-                      <Button
-                        type="submit"
-                        variant="outline"
-                        size="sm"
-                        aria-label={`Esquecer: ${text}`}
-                      >
-                        Esquecer
-                      </Button>
-                    </form>
+                    <Button
+                      type="submit"
+                      name="memory"
+                      value={text}
+                      variant="outline"
+                      size="sm"
+                      aria-label={`Esquecer: ${text}`}
+                    >
+                      Esquecer
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -67,12 +78,14 @@ async function Memories() {
           </Card>
         );
       })}
-      <form action={forgetAllMemories} className="flex justify-end">
-        <Button type="submit" variant="destructive">
-          Esquecer tudo
-        </Button>
-      </form>
-    </div>
+      {memories.length > 0 && (
+        <div className="flex justify-end">
+          <Button type="submit" name="all" value="yes" variant="destructive">
+            Esquecer tudo
+          </Button>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -97,7 +110,9 @@ export default function SettingsPage() {
             </p>
           }
         >
-          <Memories />
+          <MemoryForm>
+            <Memories />
+          </MemoryForm>
         </Suspense>
       </main>
     </div>
