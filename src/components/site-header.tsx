@@ -35,6 +35,9 @@ export function SiteHeader() {
         <Link href="/admin" className={buttonVariants({ variant: "ghost" })}>
           Admin
         </Link>
+        <Link href="/settings" className={buttonVariants({ variant: "ghost" })}>
+          Memória
+        </Link>
       </nav>
     </header>
   );

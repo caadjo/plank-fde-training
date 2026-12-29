@@ -6,6 +6,7 @@ const { after, cookies, headers } = vi.hoisted(() => ({
   cookies: vi.fn(),
   headers: vi.fn(),
 }));
+vi.mock("server-only", () => ({}));
 vi.mock("next/server", () => ({ after }));
 vi.mock("next/cache", () => ({ io: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("next/headers", () => ({ cookies, headers }));

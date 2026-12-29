@@ -17,4 +17,11 @@ export const schema = [
     body text NOT NULL CHECK (length(btrim(body)) BETWEEN 1 AND 4000),
     created_at timestamptz NOT NULL DEFAULT now()
   )`,
+  `CREATE TABLE IF NOT EXISTS memories (
+    visitor text NOT NULL,
+    kind text NOT NULL CHECK (kind IN ('preference', 'entity', 'case')),
+    text text NOT NULL CHECK (length(btrim(text)) BETWEEN 1 AND 500),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (visitor, text)
+  )`,
 ] as const;

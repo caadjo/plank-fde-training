@@ -6,19 +6,22 @@ import { serverConfig } from "./config";
 import { anthropic, openai } from "./providers";
 import { createTools } from "./tools";
 
-export function chatModel(): LanguageModel {
+export function chatModel(size?: "small"): LanguageModel {
   const { chatProvider, chatModel } = serverConfig;
+  const configuredModel = size === "small" ? "" : chatModel;
   switch (chatProvider) {
     case "anthropic": {
       const apiKey = serverConfig.anthropicApiKey;
       if (!apiKey) throw new Error("Configure ANTHROPIC_API_KEY.");
-      return createAnthropic({ apiKey })(chatModel || anthropic().models[0].id);
+      return createAnthropic({ apiKey })(
+        configuredModel || anthropic().models[0].id,
+      );
     }
     case "openai": {
       const apiKey = serverConfig.openaiApiKey;
       if (!apiKey) throw new Error("Configure OPENAI_API_KEY.");
       return createOpenAI({ apiKey }).responses(
-        chatModel || openai().models[0].id,
+        configuredModel || openai().models[0].id,
       );
     }
     default:
